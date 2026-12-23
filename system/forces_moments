@@ -1,0 +1,106 @@
+function out = forces_moments(x, delta, wind, Quad_tilt)
+% FORCES_MOMENTS  Body-frame forces and moments of the quad tilt-rotor VTOL.
+%   Mousaei et al., "Design, Modeling and Control for a Tilt-rotor VTOL UAV
+%   in the Presence of Actuator Failure", IROS 2022, Eq. (1)-(12).
+%
+%   out = forces_moments(x, delta, wind, P)
+%
+%   x     : 12x1 state
+%           [pn; pe; pd; u; v; w; phi; theta; psi; p; q; r]
+%           (NED position, body velocity, Euler angles, body rates)
+%   delta : 12x1 actuator input (angles in rad, rotor speeds in rad/s)
+%           [delta_a1; delta_a2; delta_e; delta_r;      % left/right aileron, elevator, rudder
+%            omega_1; omega_2; omega_3; omega_4;        % rotor speeds
+%            chi_1;   chi_2;   chi_3;   chi_4]          % tilt angles (0: up, pi/2: forward)
+%   wind  : 3x1 wind velocity in the inertial (NED) frame (m/s), [] = no wind
+%   P     : parameter struct (quad_tilt from parameters/parameters.m)
+%
+%   out   : [F_B(3); M_B(3); Va; alpha; beta]
+
+    if nargin < 3 || isempty(wind)
+        wind = zeros(3,1);
+    end
+
+    % ---------------- states ----------------
+    u     = x(4);   v     = x(5);   w   = x(6);
+    phi   = x(7);   theta = x(8);   psi = x(9);
+
+    % ---------------- inputs ----------------
+    delta_a1 = delta(1);
+    delta_a2 = delta(2);
+    delta_e  = delta(3);
+    delta_r  = delta(4);
+    omega    = delta(5:8);
+    chi      = delta(9:12);
+
+    % ---------------- rotation R_B_I (inertial -> body) ----------------
+    cph = cos(phi);   sph = sin(phi);
+    cth = cos(theta); sth = sin(theta);
+    cps = cos(psi);   sps = sin(psi);
+    R_I_B = [cth*cps, sph*sth*cps - cph*sps, cph*sth*cps + sph*sps;
+             cth*sps, sph*sth*sps + cph*cps, cph*sth*sps - sph*cps;
+             -sth,    sph*cth,               cph*cth];            % body -> inertial
+    R_B_I = R_I_B.';                                               % inertial -> body
+
+    % ---------------- airspeed, alpha, beta ----------------
+    V_rel = [u; v; w] - R_B_I*wind(:);          % velocity relative to air (body)
+    ur = V_rel(1); vr = V_rel(2); wr = V_rel(3);
+    Va = norm(V_rel);
+    if Va > 1e-3
+        alpha = atan2(wr, ur);
+        beta  = asin(vr / Va);
+    % else
+        alpha = 0;
+        beta  = 0;
+    end
+    q_bar = 0.5 * Quad_tilt.rho * Va^2;                 % dynamic pressure
+
+    % =================== FORCES ===================
+    % (2) gravity
+    F_g = R_B_I * [0; 0; Quad_tilt.mass * Quad_tilt.gravity];
+
+    % (1),(3) rotor thrust: T_i = c_T*omega_i^2 along u_i = [sin chi; 0; -cos chi]
+    u_hat = [sin(chi(:)).'; zeros(1,4); -cos(chi(:)).'];      % 3x4 rotor axes
+    T_mag = Quad_tilt.c_T * omega(:).'.^2;                               % 1x4
+    T_B   = u_hat .* T_mag;                                      % 3x4 thrust vectors
+    F_r   = sum(T_B, 2);
+
+    % (5),(6) aerodynamic coefficients
+    C_X = Quad_tilt.C_D_0 + Quad_tilt.C_D_alpha * alpha^2;      % drag
+    C_Y = 0;                                    % lateral force ~ 0 in cruise
+    C_Z = Quad_tilt.C_Z_0 + Quad_tilt.C_Z_alpha * alpha;        % lift
+    X_W = q_bar * Quad_tilt.S * C_X;                    % drag magnitude
+    Y_W = q_bar * Quad_tilt.S * C_Y;
+    Z_W = q_bar * Quad_tilt.S * C_Z;                    % lift magnitude
+
+    % (4) wind -> body; drag acts along -x_w, lift along -z_w
+    ca = cos(alpha); sa = sin(alpha);
+    cb = cos(beta);  sb = sin(beta);
+    R_B_W = [ca*cb, -ca*sb, -sa;
+             sb,     cb,     0;
+             sa*cb, -sa*sb,  ca];
+    F_a = R_B_W * [-X_W; Y_W; -Z_W];
+
+    % (7) total force
+    F_B = F_r + F_a + F_g;
+
+    % =================== MOMENTS ===================
+    % (8) thrust moments: r_i x T_i
+    M_r = sum(cross(Quad_tilt.r_rotor, T_B), 2);
+
+    % (1),(9) rotor reaction torques: (-1)^d_i * c_K * omega_i^2 along u_i
+    tau_mag = (-1).^Quad_tilt.d_rotor(:).' .* (Quad_tilt.c_K * omega(:).'.^2);  % 1x4
+    M_g = sum(u_hat .* tau_mag, 2);
+
+    % (10),(11) fixed-wing aerodynamic moments
+    delta_a = (delta_a1 - delta_a2) / 2;        % equivalent (differential) aileron
+    L_B = q_bar * Quad_tilt.S_a * Quad_tilt.b * Quad_tilt.C_L_a * delta_a;
+    M_B = q_bar * Quad_tilt.S_e * Quad_tilt.c * Quad_tilt.C_M_e * delta_e;
+    N_B = q_bar * Quad_tilt.S_r * Quad_tilt.b * Quad_tilt.C_N_r * delta_r;
+    M_a = [L_B; M_B; N_B];
+
+    % (12) total moment
+    M_tot = M_r + M_g + M_a;
+
+    out = [F_B; M_tot; Va; alpha; beta];
+end

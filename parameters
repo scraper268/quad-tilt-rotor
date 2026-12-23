@@ -1,0 +1,56 @@
+% parameters for quad rotor tilt UAV
+
+% inertial parameters
+Quad_tilt.pn        =   0;            % initial North position (m)
+Quad_tilt.pe        =   0;            % initial East position (m)
+Quad_tilt.pd        =   0;            % initial Down position (m)
+Quad_tilt.u         =   0;            % initial velocity along body x-axis (m/s)
+Quad_tilt.v         =   0;            % initial velocity along body y-axis (m/s)
+Quad_tilt.w         =   0;            % initial velocity along body z-axis (m/s)
+Quad_tilt.phi       =   0;            % initial roll angle            (rad)
+Quad_tilt.theta     =   0;            % initial pitch angle           (rad)
+Quad_tilt.psi       =   0;            % initial yaw angle             (rad)
+Quad_tilt.p         =   0;            % initial roll rate             (rad/s)
+Quad_tilt.q         =   0;            % initial pitch rate            (rad/s)
+Quad_tilt.r         =   0;            % initial yaw rate              (rad/s)
+
+%Physical parameters
+Quad_tilt.mass      =   5.27;        % Mass                          (kg)
+Quad_tilt.Jxx       =   0.333;      % Moment of inertia x-axis      (kg-m^2)0.333, 0.282, 0.349
+Quad_tilt.Jyy       =   0.282;      % Moment of inertia y-axis      (kg-m^2)
+Quad_tilt.Jzz       =   0.349;      % Moment of inertia z-axis      (kg-m^2)
+Quad_tilt.b         =   2;           % Winspan                       (m) 
+Quad_tilt.rho       =   1.225;       % Air density                   (kg/m^3)
+Quad_tilt.c         =   0.22;        % Mean chord                    (m)
+Quad_tilt.S         =   0.44;        % Wing surface area             (m^2)
+Quad_tilt.S_a       =   0.036;       % Aileron surface area          (m^2)
+Quad_tilt.S_e       =   0.1364;      % Elevator surface area         (m^2)
+Quad_tilt.S_r       =   0.004;       % Rudder surface area           (m^2)
+Quad_tilt.gravity   =   9.81;        % Gravity                       (m/s^2)
+
+Quad_tilt.c_T       =   2.2164e-5;   % Propeller thrust coeffcient   
+Quad_tilt.c_K       =   1.1082e-6;   % Propeller torque coeffcient   
+Quad_tilt.C_L_a     =   0.1173;      % Aileron coeffcient            
+Quad_tilt.C_M_e     =   0.5560;      % Elevator coeffcient           
+Quad_tilt.C_N_r     =   0.0881;      % Rudder coeffcient             
+Quad_tilt.C_Z_0     =   0.35;        % Lift coeffcient               
+Quad_tilt.C_Z_alpha =   0.11;        % Lift coeffcient               
+Quad_tilt.C_D_0     =   0.01;        % Drag coeffcient               
+Quad_tilt.C_D_alpha =   0.2;         % Drag coeffcient               
+
+% Rotor geometry (PX4 quad-x order: 1 front-right, 2 rear-left, 3 front-left, 4 rear-right)
+% TODO: replace with measured arm positions (not given in the paper)
+Quad_tilt.r_rotor   = [ 0.1515, -0.1515,  0.1515, -0.1515;   % x (m), body frame from CG
+                         0.245,  -0.245,  -0.245,   0.245;   % y (m)
+                          0.00,    0.00,    0.00,   0.00];  % z (m)
+Quad_tilt.d_rotor   = [1, 1, 0, 0];                  % spin direction d_i (0/1), Eq.(1)
+
+% controller parameters
+
+
+% Control Surface limit parameters
+Quad_tilt.delta_a_max =   30 * pi / 180;       % Maximum aileron deflection    (rad)
+Quad_tilt.delta_e_max =   30 * pi / 180;       % Maximum elevator deflection   (rad)
+Quad_tilt.delta_r_max =   30 * pi / 180;       % Maximum rudder deflection     (rad)
+Quad_tilt.tilt_min    =  -180 * pi / 180;      % Minimum tilt angle            (rad)
+Quad_tilt.tilt_max    =   180 * pi / 180;      % Maximum tilt angle            (rad)
